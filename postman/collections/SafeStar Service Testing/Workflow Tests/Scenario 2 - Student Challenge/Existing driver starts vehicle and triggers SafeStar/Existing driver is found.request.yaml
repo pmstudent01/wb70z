@@ -1,5 +1,4 @@
 $kind: http-request
-name: Existing driver is found
 url: "{{baseUrl}}/driver/:id"
 method: GET
 pathVariables:
@@ -17,10 +16,24 @@ auth:
     header: "{}"
 scripts:
   - type: afterResponse
-    code: |-
-      pm.test("SafetyScore is a number", function () {
-          var jsonData = pm.response.json();
-          pm.expect(jsonData.safetyScore).to.be.a('string');
+    code: |
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("SafetyScore is a number if profile exists", function () {
+          if (pm.response.code === 200) {
+              var jsonData = pm.response.json();
+              pm.expect(jsonData.safetyScore).to.be.a('number');
+          }
+      });
+
+      pm.test("SafetyScore between 0 and 100 if profile exists", function () {
+          if (pm.response.code === 200) {
+              var jsonData = pm.response.json();
+              pm.expect(jsonData.safetyScore).to.be.above(-1);
+              pm.expect(jsonData.safetyScore).to.be.below(101);
+          }
       });
     language: text/javascript
 order: 1000

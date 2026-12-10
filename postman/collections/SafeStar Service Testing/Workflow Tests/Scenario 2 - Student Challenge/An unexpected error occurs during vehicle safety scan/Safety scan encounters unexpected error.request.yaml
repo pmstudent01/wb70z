@@ -1,5 +1,4 @@
 $kind: http-request
-name: Safety scan encounters unexpected error
 url: "{{baseUrl}}/run"
 method: POST
 headers:
@@ -26,4 +25,12 @@ auth:
     headerPrefix: Bearer
     queryParamKey: token
     header: "{}"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code is 500\", function () {\r
+
+      \    pm.response.to.have.status(500);\r
+
+      });"
+    language: text/javascript
 order: 1000

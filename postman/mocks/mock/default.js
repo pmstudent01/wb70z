@@ -1,51 +1,55 @@
-const http = require('http');
+/**
+ * Get started with your virtual shopping cart.
+ *   1. POST /cart/items   add items to buy
+ *   2. GET  /cart         see what's in the cart
+ *   3. POST /checkout     place the order
+ * 
+ * Click Start to build your cart and checkout.
+ * 
+ * Add more routes and annotate using @endpoint <method> /<path>.
+ * You can also select existing requests and examples to mock.
+ * 
+ * Deploying this mock gives you a url which can be shared, used in CI and more.
+ */
+const http = require("http");
+const PORT = process.env.PORT || 4500;
+const JSON_HEADER = { "Content-Type": "application/json" };
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const { method, url, headers } = req;
+  const cart = (await pm.state.get("cart")) || [];
 
-  // ─── DISPLAY ───────────────────────────────────────────────────────────────
-
-  // @endpoint GET /display
-  if (method === 'GET' && url === '/display') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({
-      "message": " Hey Alex! Safety score: 100 - perfect drive vibes 😄 Keep it up: smooth accel/brake + stay alert. New codes found: P0300(misfire), P0420(catalyst), P0455(EVAP leak—check gas cap), P0171(lean), P0128(coolant/thermostat). 📅 Book service soon to avoid mpg drop. 🔧",
-      "html": "<div>🚗✅ Hey Alex! Safety score: <b>100</b>—perfect drive vibes 😄 Keep it up: smooth accel/brake + stay alert. New codes found: <b>P0300</b>(misfire), <b>P0420</b>(catalyst), <b>P0455</b>(EVAP leak—check gas cap), <b>P0171</b>(lean), <b>P0128</b>(coolant/thermostat). 📅 Book service soon to avoid mpg drop. 🔧</div>"
-    }));
-    return;
-  }
-
-  // ─── DRIVER SAFETY ─────────────────────────────────────────────────────────
-
-  // @endpoint POST /driver/:id
-  if (method === 'POST' && /^\/driver\/[^/]+$/.test(url)) {
-    let body = '';
-    req.on('data', chunk => (body += chunk));
-    req.on('end', () => {
-      res.writeHead(201, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        "profileId": "1",
-        "driver": {
-          "firstName": "Alex",
-          "lastName": "Johnson",
-          "license": {
-            "issueDate": "2022-05-14",
-            "expiry": "2026-05-14",
-            "issuingState": "CA",
-            "restrictions": ["B"]
-          },
-          "email": "alex.johnson@example.com"
-        },
-        "safetyScore": 100,
-        "hardStops": 0,
-        "speeding": 0,
-        "nightDrives": 0,
-        "weather": 0,
-        "ignoredWarnings": 0
-      }));
+  // @endpoint POST /cart/items
+  if (method === "POST" && url === "/cart/items") {
+    const b = await new Promise((resolve) => {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { resolve({}); } });
     });
-    return;
+    cart.push({ name: b.name || "Iphone 18", price: b.price ?? 999, qty: b.qty ?? 1 });
+    await pm.state.set("cart", cart);
+    res.writeHead(201, JSON_HEADER);
+    return res.end(JSON.stringify({ items: cart }));
   }
+
+  // @endpoint GET /cart
+  if (method === "GET" && url === "/cart") {
+    res.writeHead(200, JSON_HEADER);
+    return res.end(JSON.stringify({ items: cart }));
+  }
+
+  // @endpoint POST /checkout
+  if (method === "POST" && url === "/checkout") {
+    if (!cart.length) {
+      res.writeHead(400, JSON_HEADER);
+      return res.end(JSON.stringify({ error: "Cart is empty." }));
+    }
+    await pm.state.set("cart", []);
+    res.writeHead(201, JSON_HEADER);
+    return res.end(JSON.stringify({ orderId: `order-${Date.now()}`, items: cart, status: "confirmed" }));
+  }
+
+  // ─── DRIVER ────────────────────────────────────────────────────────────────
 
   // @endpoint GET /driver/:id
   if (method === 'GET' && /^\/driver\/[^/]+$/.test(url)) {
@@ -212,6 +216,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // @endpoint POST /run
   if (method === 'POST' && url === '/run') {
     let body = '';
     req.on('data', chunk => (body += chunk));
@@ -330,5 +335,4 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ error: 'Mock route not defined', method, url }));
 });
 
-const PORT = process.env.PORT || 4500;
 server.listen(PORT, () => console.log('SafeStar mock server running on port ' + PORT));
